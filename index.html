@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solana New Launches Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            surface: { DEFAULT: '#0b0f14', card: '#121820', hover: '#1a2230', border: '#1e293b' },
+            accent: { DEFAULT: '#9945FF', dim: '#7c3aed' },
+            sol: '#14F195',
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      background-image:
+        radial-gradient(ellipse 70% 45% at 50% -15%, rgba(153, 69, 255, 0.12), transparent),
+        linear-gradient(to bottom, #080b10, #0b0f14);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.8s linear infinite; }
+    @keyframes pulse-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(20, 241, 149, 0.4); } 50% { box-shadow: 0 0 0 6px rgba(20, 241, 149, 0); } }
+    .pulse-ring { animation: pulse-ring 2s ease-in-out infinite; }
+    .filter-pill.active { background: rgba(153, 69, 255, 0.2); border-color: rgba(153, 69, 255, 0.5); color: #c4b5fd; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen text-gray-100 font-sans antialiased">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="sticky top-0 z-50 border-b border-surface-border bg-surface/90 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-sol flex items-center justify-center shadow-lg shadow-accent/25">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Solana New Launches</h1>
+          <p id="last-updated" class="text-xs text-gray-500">Scanning for fresh pairs…</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer select-none">
+          <input id="auto-refresh" type="checkbox" checked class="rounded border-gray-600 bg-surface-card text-accent focus:ring-accent/50" />
+          Auto <span class="hidden sm:inline">(45s)</span>
+        </label>
+        <button id="refresh-btn" type="button"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-dim text-white text-sm font-medium transition-colors shadow-lg shadow-accent/20">
+          <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Platform filter pills -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-3">
+      <div id="filter-bar" class="flex gap-2 overflow-x-auto scrollbar-hide pb-1"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-10">
+
+    <div id="error-banner" class="hidden rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-red-300 text-sm"></div>
+
+    <!-- Stats bar -->
+    <div id="stats-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+    <!-- ═══ VERY EARLY (newest first) ═══ -->
+    <section>
+      <div class="flex flex-wrap items-center gap-2 mb-5">
+        <span class="w-2.5 h-2.5 rounded-full bg-sol pulse-ring"></span>
+        <h2 class="text-lg font-semibold">Very Early</h2>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-sol/10 text-sol border border-sol/20">Hot</span>
+        <span class="text-xs text-gray-500">Newest pairs — typically under 6 hours old</span>
+      </div>
+      <div id="very-early-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ═══ ALL NEW LAUNCHES (filterable) ═══ -->
+    <section>
+      <div class="flex flex-wrap items-center gap-2 mb-5">
+        <span class="w-2 h-2 rounded-full bg-accent"></span>
+        <h2 class="text-lg font-semibold">All New Launches</h2>
+        <span id="filter-label" class="text-xs text-gray-500">Last 24 hours</span>
+      </div>
+      <div id="all-new-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 pb-10 text-center text-xs text-gray-600">
+    Data from DexScreener &amp; public sources • For research only
+  </footer>
+
+  <template id="skeleton-template">
+    <div class="rounded-2xl border border-surface-border bg-surface-card p-5 animate-pulse">
+      <div class="flex gap-4">
+        <div class="w-12 h-12 rounded-xl bg-white/5"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-4 bg-white/5 rounded w-2/3"></div>
+          <div class="h-3 bg-white/5 rounded w-1/3"></div>
+        </div>
+      </div>
+      <div class="mt-4 grid grid-cols-3 gap-2">
+        <div class="h-10 bg-white/5 rounded-lg"></div>
+        <div class="h-10 bg-white/5 rounded-lg"></div>
+        <div class="h-10 bg-white/5 rounded-lg"></div>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    // ═══════════════════════════════════════════════════════════════════════════
+    // CONFIG — edit these to tune discovery behavior
+    // ═══════════════════════════════════════════════════════════════════════════
+    const CONFIG = {
+      AUTO_REFRESH_MS: 45_000,
+      BATCH_SIZE: 30,                    // DexScreener max addresses per /tokens call
+      VERY_EARLY_MAX_AGE_MS: 6 * 3600_000,   // 6 hours — "Very Early" window
+      NEW_LAUNCH_MAX_AGE_MS: 24 * 3600_000,  // 24 hours — "All New" window
+      MAX_VERY_EARLY: 12,
+      MAX_ALL_NEW: 24,
+      API: {
+        LATEST_PROFILES: 'https://api.dexscreener.com/token-profiles/latest/v1',
+        LATEST_BOOSTS:   'https://api.dexscreener.com/token-boosts/latest/v1',
+        TOKENS:          'https://api.dexscreener.com/latest/dex/tokens',
+      },
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // LAUNCH PLATFORM MAP — maps DexScreener dexId / labels to friendly names
+    // Add new platforms here; `dexIds` are matched against pair.dexId (lowercase)
+    // ═══════════════════════════════════════════════════════════════════════════
+    const LAUNCH_PLATFORMS = {
+      all:       { id: 'all',       label: 'All New',   badge: 'bg-gray-500/20 text-gray-300 border-gray-500/30' },
+      pumpfun:   { id: 'pumpfun',   label: 'pump.fun',  badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',   dexIds: ['pumpfun', 'pumpswap'] },
+      raydium:   { id: 'raydium',   label: 'Raydium',   badge: 'bg-blue-500/20 text-blue-300 border-blue-500/30',               dexIds: ['raydium'] },
+      jupiter:   { id: 'jupiter',   label: 'Jupiter',   badge: 'bg-orange-500/20 text-orange-300 border-orange-500/30',         dexIds: ['jupiter'] },
+      moonshot:  { id: 'moonshot',  label: 'Moonshot',  badge: 'bg-purple-500/20 text-purple-300 border-purple-500/30',         dexIds: ['moonshot'] },
+      launchlab: { id: 'launchlab', label: 'LaunchLab', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',               dexIds: ['launchlab'], keywords: ['launchlab', 'launch lab'] },
+      letsbonk:  { id: 'letsbonk',  label: 'LetsBonk',  badge: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',         dexIds: ['letsbonk', 'bonkfun'], keywords: ['letsbonk', 'lets bonk', 'bonkfun'] },
+      smithii:   { id: 'smithii',   label: 'Smithii',   badge: 'bg-pink-500/20 text-pink-300 border-pink-500/30',               dexIds: ['smithii'], keywords: ['smithii'] },
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // STATE
+    // ═══════════════════════════════════════════════════════════════════════════
+    let autoRefreshTimer = null;
+    let isLoading = false;
+    let activeFilter = 'all';
+    /** @type {Array} Cached projects after last fetch — re-filtered without re-fetching */
+    let cachedProjects = [];
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // FORMATTING
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    function formatUsd(value) {
+      if (value == null || Number.isNaN(Number(value))) return '—';
+      const n = Number(value);
+      if (n === 0) return '$0';
+      if (n > 0 && n < 0.00001) return `$${n.toExponential(2)}`;
+      if (n < 0.01) return `$${n.toFixed(6)}`;
+      if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
+      if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
+      return `$${n.toFixed(4)}`;
+    }
+
+    /** e.g. "Launched 12 mins ago" */
+    function formatLaunchAge(pairCreatedAt) {
+      if (!pairCreatedAt) return 'Age unknown';
+      const diffMs = Date.now() - pairCreatedAt;
+      if (diffMs < 0) return 'Launched just now';
+
+      const secs = Math.floor(diffMs / 1000);
+      if (secs < 60) return 'Launched just now';
+
+      const mins = Math.floor(secs / 60);
+      if (mins < 60) return `Launched ${mins} min${mins === 1 ? '' : 's'} ago`;
+
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `Launched ${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+
+      const days = Math.floor(hrs / 24);
+      return `Launched ${days} day${days === 1 ? '' : 's'} ago`;
+    }
+
+    function resolveIcon(profileIcon, pair) {
+      if (pair?.info?.imageUrl) return pair.info.imageUrl;
+      if (typeof profileIcon === 'string' && profileIcon.startsWith('http')) return profileIcon;
+      if (profileIcon) {
+        return `https://cdn.dexscreener.com/cms/images/${profileIcon}?width=64&height=64&fit=crop&quality=95&format=auto`;
+      }
+      return null;
+    }
+
+    function escapeHtml(str) {
+      const d = document.createElement('div');
+      d.textContent = str ?? '';
+      return d.innerHTML;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // PLATFORM DETECTION — infer launch pad from DexScreener pair metadata
+    // ═══════════════════════════════════════════════════════════════════════════
+    function detectPlatform(pair, tokenAddress) {
+      if (!pair) {
+        // pump.fun tokens often end in "pump" even before pair data loads
+        if (tokenAddress?.toLowerCase().endsWith('pump')) return LAUNCH_PLATFORMS.pumpfun;
+        return { id: 'unknown', label: 'Unknown', badge: LAUNCH_PLATFORMS.all.badge };
+      }
+
+      const dexId = (pair.dexId || '').toLowerCase();
+      const labelStr = (pair.labels || []).join(' ').toLowerCase();
+      const url = (pair.url || '').toLowerCase();
+
+      for (const key of Object.keys(LAUNCH_PLATFORMS)) {
+        if (key === 'all') continue;
+        const p = LAUNCH_PLATFORMS[key];
+        if (p.dexIds?.some((id) => dexId.includes(id))) return p;
+        if (p.keywords?.some((kw) => labelStr.includes(kw) || dexId.includes(kw) || url.includes(kw))) return p;
+      }
+
+      // Raydium LaunchLab sometimes appears as meteora/raydium with launch-related labels
+      if (labelStr.includes('launch')) return LAUNCH_PLATFORMS.launchlab;
+
+      // Fallback: readable dexId or "Other"
+      if (dexId) return { id: dexId, label: dexId.charAt(0).toUpperCase() + dexId.slice(1), badge: LAUNCH_PLATFORMS.all.badge };
+      return { id: 'unknown', label: 'Unknown', badge: LAUNCH_PLATFORMS.all.badge };
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // SOCIAL LINKS — merge profile.links + pair.info.socials / websites
+    // ═══════════════════════════════════════════════════════════════════════════
+    function extractSocials(profile, pair) {
+      const out = { twitter: null, telegram: null, website: null };
+      const candidates = [];
+
+      for (const l of profile?.links ?? []) candidates.push(l);
+      for (const s of pair?.info?.socials ?? []) candidates.push({ type: s.type, url: s.url });
+      for (const w of pair?.info?.websites ?? []) candidates.push({ type: 'website', url: w.url, label: w.label });
+
+      for (const link of candidates) {
+        const url = link?.url;
+        if (!url) continue;
+        const type = (link.type || '').toLowerCase();
+        const lower = url.toLowerCase();
+
+        if (type === 'twitter' || lower.includes('twitter.com') || lower.includes('x.com')) {
+          out.twitter = out.twitter || url;
+        } else if (type === 'telegram' || lower.includes('t.me') || lower.includes('telegram')) {
+          out.telegram = out.telegram || url;
+        } else if (
+          type === 'website' || link.label === 'Website' ||
+          (url.startsWith('http') && !lower.includes('dexscreener') && !lower.includes('twitter') && !lower.includes('x.com') && !lower.includes('t.me'))
+        ) {
+          out.website = out.website || url;
+        }
+      }
+      return out;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // PAIR SELECTION — for early launches, prefer the NEWEST pair (not highest liq)
+    // ═══════════════════════════════════════════════════════════════════════════
+    function pickPrimaryPair(allPairs, tokenAddress) {
+      const addr = tokenAddress.toLowerCase();
+      const solana = (allPairs ?? []).filter(
+        (p) => p.chainId === 'solana' && p.baseToken?.address?.toLowerCase() === addr
+      );
+      if (!solana.length) return null;
+      // Newest pairCreatedAt = most recently launched
+      return solana.reduce((best, p) =>
+        (p.pairCreatedAt ?? 0) > (best.pairCreatedAt ?? 0) ? p : best
+      );
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // API
+    // ═══════════════════════════════════════════════════════════════════════════
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    /** Fetch all pairs for a list of token mints (batched, 30 per request) */
+    async function fetchAllPairs(tokenAddresses) {
+      const unique = [...new Set(tokenAddresses.filter(Boolean))];
+      const byToken = new Map(); // addr -> pair[]
+
+      for (let i = 0; i < unique.length; i += CONFIG.BATCH_SIZE) {
+        const batch = unique.slice(i, i + CONFIG.BATCH_SIZE);
+        try {
+          const data = await fetchJson(`${CONFIG.API.TOKENS}/${batch.join(',')}`);
+          for (const pair of data.pairs ?? []) {
+            const base = pair.baseToken?.address?.toLowerCase();
+            if (!base) continue;
+            if (!byToken.has(base)) byToken.set(base, []);
+            byToken.get(base).push(pair);
+          }
+        } catch (e) {
+          console.warn('Batch failed:', e.message);
+        }
+      }
+      return byToken;
+    }
+
+    /** Normalize a profile + pair into our card model */
+    function buildProject(profile, pairsForToken) {
+      const tokenAddress = profile.tokenAddress;
+      const pair = pickPrimaryPair(pairsForToken, tokenAddress);
+      const base = pair?.baseToken ?? {};
+      const platform = detectPlatform(pair, tokenAddress);
+      const socials = extractSocials(profile, pair);
+
+      return {
+        name: base.name ?? 'Unknown',
+        symbol: base.symbol ?? '???',
+        tokenAddress,
+        priceUsd: pair?.priceUsd,
+        volume24h: pair?.volume?.h24,
+        liquidity: pair?.liquidity?.usd,
+        pairCreatedAt: pair?.pairCreatedAt,
+        priceChange24h: pair?.priceChange?.h24,
+        url: pair?.url ?? profile.url ?? `https://dexscreener.com/solana/${tokenAddress}`,
+        icon: resolveIcon(profile.icon, pair),
+        platform,
+        socials,
+        profileUpdatedAt: profile.updatedAt ? new Date(profile.updatedAt).getTime() : null,
+      };
+    }
+
+    /** Deduplicate profiles by token address, keeping first occurrence */
+    function mergeProfiles(...lists) {
+      const map = new Map();
+      for (const list of lists) {
+        for (const p of list) {
+          if (p.chainId !== 'solana') continue;
+          const key = p.tokenAddress.toLowerCase();
+          if (!map.has(key)) map.set(key, p);
+        }
+      }
+      return [...map.values()];
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DATA LOAD
+    // ═══════════════════════════════════════════════════════════════════════════
+    async function loadData() {
+      if (isLoading) return;
+      isLoading = true;
+      document.getElementById('refresh-icon').classList.add('spin');
+      hideError();
+      showSkeletons('very-early-grid', 6);
+      showSkeletons('all-new-grid', 6);
+
+      try {
+        // Pull latest profiles + latest boosts in parallel (both surface new tokens)
+        const [profilesRaw, boostsRaw] = await Promise.all([
+          fetchJson(CONFIG.API.LATEST_PROFILES),
+          fetchJson(CONFIG.API.LATEST_BOOSTS),
+        ]);
+
+        const profiles = mergeProfiles(
+          Array.isArray(profilesRaw) ? profilesRaw : [],
+          Array.isArray(boostsRaw) ? boostsRaw : [],
+        );
+
+        const pairsByToken = await fetchAllPairs(profiles.map((p) => p.tokenAddress));
+
+        const now = Date.now();
+        const newCutoff = now - CONFIG.NEW_LAUNCH_MAX_AGE_MS;
+
+        // Build projects; keep only pairs created within 24h (or profile updated recently as fallback)
+        cachedProjects = profiles
+          .map((profile) => {
+            const pairs = pairsByToken.get(profile.tokenAddress.toLowerCase()) ?? [];
+            return buildProject(profile, pairs);
+          })
+          .filter((p) => {
+            if (p.pairCreatedAt && p.pairCreatedAt >= newCutoff) return true;
+            // Fallback: very fresh profile update with pump suffix (likely brand new)
+            if (!p.pairCreatedAt && p.profileUpdatedAt && p.profileUpdatedAt >= newCutoff) return true;
+            return false;
+          })
+          .sort((a, b) => (b.pairCreatedAt ?? b.profileUpdatedAt ?? 0) - (a.pairCreatedAt ?? a.profileUpdatedAt ?? 0));
+
+        renderAll();
+        document.getElementById('last-updated').textContent =
+          `Updated ${new Date().toLocaleTimeString()} · ${cachedProjects.length} new pairs found`;
+      } catch (err) {
+        console.error(err);
+        showError(err.message);
+        renderGrid('very-early-grid', [], 'Failed to load.');
+        renderGrid('all-new-grid', [], 'Failed to load.');
+      } finally {
+        isLoading = false;
+        document.getElementById('refresh-icon').classList.remove('spin');
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // FILTERING & RENDER
+    // ═══════════════════════════════════════════════════════════════════════════
+    function filterByPlatform(projects) {
+      if (activeFilter === 'all') return projects;
+      return projects.filter((p) => p.platform.id === activeFilter);
+    }
+
+    function renderAll() {
+      const filtered = filterByPlatform(cachedProjects);
+      const veryEarlyCutoff = Date.now() - CONFIG.VERY_EARLY_MAX_AGE_MS;
+
+      const veryEarly = filtered
+        .filter((p) => p.pairCreatedAt && p.pairCreatedAt >= veryEarlyCutoff)
+        .slice(0, CONFIG.MAX_VERY_EARLY);
+
+      const allNew = filtered.slice(0, CONFIG.MAX_ALL_NEW);
+
+      renderStats(cachedProjects);
+      renderGrid('very-early-grid', veryEarly, 'No ultra-fresh launches right now. Check back soon or hit Refresh.');
+      renderGrid('all-new-grid', allNew, activeFilter === 'all'
+        ? 'No new launches in the last 24 hours.'
+        : `No new ${LAUNCH_PLATFORMS[activeFilter]?.label ?? ''} launches in the last 24 hours.`);
+
+      const fl = document.getElementById('filter-label');
+      fl.textContent = activeFilter === 'all'
+        ? `Last 24 hours · ${allNew.length} shown`
+        : `${LAUNCH_PLATFORMS[activeFilter].label} · ${allNew.length} shown`;
+    }
+
+    function renderStats(projects) {
+      const bar = document.getElementById('stats-bar');
+      const veryEarlyCount = projects.filter(
+        (p) => p.pairCreatedAt && p.pairCreatedAt >= Date.now() - CONFIG.VERY_EARLY_MAX_AGE_MS
+      ).length;
+
+      const platformCounts = {};
+      for (const p of projects) {
+        const id = p.platform.id;
+        platformCounts[id] = (platformCounts[id] || 0) + 1;
+      }
+      const topPlatform = Object.entries(platformCounts).sort((a, b) => b[1] - a[1])[0];
+
+      bar.innerHTML = `
+        <div class="rounded-xl border border-surface-border bg-surface-card px-4 py-3">
+          <p class="text-xs text-gray-500">Total New (24h)</p>
+          <p class="text-xl font-bold tabular-nums">${projects.length}</p>
+        </div>
+        <div class="rounded-xl border border-sol/20 bg-sol/5 px-4 py-3">
+          <p class="text-xs text-gray-500">Very Early (&lt;6h)</p>
+          <p class="text-xl font-bold tabular-nums text-sol">${veryEarlyCount}</p>
+        </div>
+        <div class="rounded-xl border border-surface-border bg-surface-card px-4 py-3">
+          <p class="text-xs text-gray-500">Top Platform</p>
+          <p class="text-sm font-semibold truncate">${topPlatform ? (LAUNCH_PLATFORMS[topPlatform[0]]?.label ?? topPlatform[0]) : '—'}</p>
+        </div>
+        <div class="rounded-xl border border-surface-border bg-surface-card px-4 py-3">
+          <p class="text-xs text-gray-500">With Socials</p>
+          <p class="text-xl font-bold tabular-nums">${projects.filter((p) => p.socials.twitter || p.socials.telegram).length}</p>
+        </div>
+      `;
+    }
+
+    function showSkeletons(gridId, count) {
+      const grid = document.getElementById(gridId);
+      const tpl = document.getElementById('skeleton-template');
+      grid.innerHTML = '';
+      for (let i = 0; i < count; i++) grid.appendChild(tpl.content.cloneNode(true));
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-banner');
+      el.textContent = `Could not load data: ${msg}. Check your connection and try Refresh.`;
+      el.classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('error-banner').classList.add('hidden');
+    }
+
+    function renderGrid(gridId, projects, emptyMessage) {
+      const grid = document.getElementById(gridId);
+      grid.innerHTML = '';
+      if (!projects.length) {
+        grid.innerHTML = `<p class="col-span-full text-center text-gray-500 py-10 text-sm">${emptyMessage}</p>`;
+        return;
+      }
+      for (const p of projects) grid.appendChild(createCard(p));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // CARD UI
+    // ═══════════════════════════════════════════════════════════════════════════
+    function createCard(project) {
+      const card = document.createElement('article');
+      card.className =
+        'rounded-2xl border border-surface-border bg-surface-card p-5 ' +
+        'transition-all duration-200 hover:border-accent/25 hover:bg-surface-hover hover:shadow-lg hover:shadow-accent/5';
+
+      const change = project.priceChange24h;
+      const changeClass = change == null ? 'text-gray-500' : change >= 0 ? 'text-emerald-400' : 'text-red-400';
+      const changeText = change == null ? '' : `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`;
+
+      const iconHtml = project.icon
+        ? `<img src="${escapeHtml(project.icon)}" alt="" class="w-12 h-12 rounded-xl object-cover bg-white/5" loading="lazy"
+             onerror="this.replaceWith(window.makeFallbackIcon('${escapeHtml(project.symbol)}'))" />`
+        : `<div class="w-12 h-12 rounded-xl bg-gradient-to-br from-accent/30 to-sol/20 flex items-center justify-center text-lg font-bold text-white/80">${escapeHtml((project.symbol || '?').charAt(0))}</div>`;
+
+      const platformBadge = `<span class="text-[10px] px-2 py-0.5 rounded-full border font-medium ${project.platform.badge}">${escapeHtml(project.platform.label)}</span>`;
+
+      const isVeryEarly = project.pairCreatedAt && project.pairCreatedAt >= Date.now() - CONFIG.VERY_EARLY_MAX_AGE_MS;
+      const ageClass = isVeryEarly ? 'text-sol font-medium' : 'text-gray-300';
+
+      // Social link buttons (stop click from bubbling if we add card-level click later)
+      const socialButtons = [];
+      if (project.socials.twitter) {
+        socialButtons.push(`<a href="${escapeHtml(project.socials.twitter)}" target="_blank" rel="noopener noreferrer"
+          onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-gray-300 hover:text-white transition-colors border border-white/5">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          X</a>`);
+      }
+      if (project.socials.telegram) {
+        socialButtons.push(`<a href="${escapeHtml(project.socials.telegram)}" target="_blank" rel="noopener noreferrer"
+          onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-gray-300 hover:text-white transition-colors border border-white/5">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+          TG</a>`);
+      }
+      if (project.socials.website) {
+        socialButtons.push(`<a href="${escapeHtml(project.socials.website)}" target="_blank" rel="noopener noreferrer"
+          onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-gray-300 hover:text-white transition-colors border border-white/5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+          Web</a>`);
+      }
+
+      card.innerHTML = `
+        <div class="flex items-start gap-3">
+          ${iconHtml}
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h3 class="font-semibold truncate">${escapeHtml(project.name)}</h3>
+              ${platformBadge}
+            </div>
+            <p class="text-sm text-gray-400">$${escapeHtml(project.symbol)}</p>
+            <p class="text-xs mt-1 ${ageClass}">${formatLaunchAge(project.pairCreatedAt)}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-semibold tabular-nums text-sm">${formatUsd(project.priceUsd)}</p>
+            ${changeText ? `<p class="text-xs tabular-nums ${changeClass}">${changeText}</p>` : ''}
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-3 gap-3 text-sm">
+          <div class="rounded-lg bg-white/[0.03] px-3 py-2">
+            <p class="text-[10px] uppercase tracking-wide text-gray-500">24h Vol</p>
+            <p class="font-medium tabular-nums text-xs mt-0.5">${formatUsd(project.volume24h)}</p>
+          </div>
+          <div class="rounded-lg bg-white/[0.03] px-3 py-2">
+            <p class="text-[10px] uppercase tracking-wide text-gray-500">Liquidity</p>
+            <p class="font-medium tabular-nums text-xs mt-0.5">${formatUsd(project.liquidity)}</p>
+          </div>
+          <div class="rounded-lg bg-white/[0.03] px-3 py-2">
+            <p class="text-[10px] uppercase tracking-wide text-gray-500">Mint</p>
+            <p class="font-mono text-[10px] mt-0.5 text-gray-400">${project.tokenAddress.slice(0, 4)}…${project.tokenAddress.slice(-4)}</p>
+          </div>
+        </div>
+
+        ${socialButtons.length ? `<div class="mt-3 flex flex-wrap gap-2">${socialButtons.join('')}</div>` : ''}
+
+        <div class="mt-4 pt-3 border-t border-white/5">
+          <a href="${escapeHtml(project.url)}" target="_blank" rel="noopener noreferrer"
+            class="flex items-center justify-center gap-2 w-full py-2 rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-sm font-medium transition-colors border border-accent/20">
+            View on DexScreener
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+        </div>
+      `;
+
+      return card;
+    }
+
+    window.makeFallbackIcon = function (symbol) {
+      const div = document.createElement('div');
+      div.className = 'w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-lg font-bold text-gray-400';
+      div.textContent = (symbol || '?').charAt(0);
+      return div;
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // FILTER BAR
+    // ═══════════════════════════════════════════════════════════════════════════
+    function buildFilterBar() {
+      const bar = document.getElementById('filter-bar');
+      bar.innerHTML = '';
+
+      for (const key of Object.keys(LAUNCH_PLATFORMS)) {
+        const p = LAUNCH_PLATFORMS[key];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.filter = p.id;
+        btn.className =
+          'filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border border-surface-border ' +
+          'bg-surface-card text-gray-400 hover:text-gray-200 hover:border-gray-600 transition-colors';
+        btn.textContent = p.label;
+        if (p.id === activeFilter) btn.classList.add('active');
+
+        btn.addEventListener('click', () => {
+          activeFilter = p.id;
+          bar.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderAll();
+        });
+        bar.appendChild(btn);
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // INIT
+    // ═══════════════════════════════════════════════════════════════════════════
+    function setupAutoRefresh() {
+      clearInterval(autoRefreshTimer);
+      if (document.getElementById('auto-refresh').checked) {
+        autoRefreshTimer = setInterval(loadData, CONFIG.AUTO_REFRESH_MS);
+      }
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', loadData);
+    document.getElementById('auto-refresh').addEventListener('change', setupAutoRefresh);
+
+    buildFilterBar();
+    loadData();
+    setupAutoRefresh();
+  </script>
+</body>
+</html>
